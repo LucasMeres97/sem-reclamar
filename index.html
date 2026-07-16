@@ -179,6 +179,14 @@
     color: #39ff14;
     text-shadow: 0 0 6px #39ff14;
   }
+  .player-tag {
+    text-align: center;
+    font-size: 8px;
+    color: #ffe600;
+    margin-bottom: 14px;
+    cursor: pointer;
+  }
+  .player-tag span { color: #ff00ff; }
 </style>
 </head>
 <body>
@@ -191,6 +199,24 @@
 <script>
 const KEY = 'sem-reclamar-data';
 const HS_KEY = 'sem-reclamar-highscores';
+const USER_KEY = 'sem-reclamar-username';
+
+function storageWorks() {
+  try {
+    localStorage.setItem('__test__', '1');
+    localStorage.removeItem('__test__');
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function loadUsername() {
+  return localStorage.getItem(USER_KEY);
+}
+function saveUsername(name) {
+  localStorage.setItem(USER_KEY, name);
+}
 
 function loadData() {
   const raw = localStorage.getItem(KEY);
@@ -210,6 +236,7 @@ function saveScores(list) { localStorage.setItem(HS_KEY, JSON.stringify(list)); 
 
 let data = loadData();
 let scores = loadScores();
+let username = loadUsername();
 let pendingFailSec = 0;
 
 const taunts = [
@@ -234,7 +261,47 @@ function fmtDur(totalSec) {
   return `${mi}m`;
 }
 
+function renderNoStorage() {
+  const el = document.getElementById('content');
+  el.innerHTML = `
+    <div class="screen">
+      <div class="label" style="color:#ff003c;">ERRO DE FICHA</div>
+      <p style="font-size:8px; line-height:1.8; color:#ff003c;">
+        SEU NAVEGADOR BLOQUEOU O SALVAMENTO.<br><br>
+        SE VOCÊ ABRIU ESTE LINK PELO WHATSAPP OU INSTAGRAM,
+        TOQUE NOS 3 PONTINHOS E ESCOLHA "ABRIR NO NAVEGADOR".
+      </p>
+    </div>
+  `;
+}
+
+function renderNameEntry() {
+  const el = document.getElementById('content');
+  el.innerHTML = `
+    <div class="screen" style="text-align:center;">
+      <div class="label">JOGADOR NOVO DETECTADO</div>
+      <p style="font-size:8px; color:#ffe600; margin-bottom:12px; line-height:1.8;">
+        DIGITE SEU NOME PARA COMEÇAR A PARTIDA
+      </p>
+      <input id="username-input" maxlength="10" placeholder="SEU NOME" autofocus />
+      <button class="save-btn" id="username-save-btn">COMEÇAR</button>
+    </div>
+  `;
+  document.getElementById('username-save-btn').onclick = () => {
+    const input = document.getElementById('username-input');
+    const name = (input.value || 'JOGADOR').trim().toUpperCase().slice(0, 10) || 'JOGADOR';
+    username = name;
+    saveUsername(name);
+    render();
+  };
+  document.getElementById('username-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') document.getElementById('username-save-btn').click();
+  });
+}
+
 function render() {
+  if (!storageWorks()) { renderNoStorage(); return; }
+  if (!username) { renderNameEntry(); return; }
   const el = document.getElementById('content');
   const now = Date.now();
   const diffSec = Math.floor((now - data.start) / 1000);
@@ -260,6 +327,7 @@ function render() {
   }
 
   el.innerHTML = `
+    <div class="player-tag" id="player-tag">JOGADOR: <span>${username}</span> (trocar)</div>
     <div class="screen">
       <div class="label">TEMPO SEM SURTAR</div>
       <div class="timer">
@@ -284,11 +352,17 @@ function render() {
     </div>
 
     <div class="name-entry" id="name-entry">
-      <p>GAME OVER!<br>DIGITE SEU NOME, GUERREIRO</p>
-      <input id="name-input" maxlength="10" placeholder="AAA" autofocus />
+      <p>GAME OVER!<br>CONFIRME SEU NOME NO RANKING</p>
+      <input id="name-input" maxlength="10" value="${username}" autofocus />
       <button class="save-btn" id="save-btn">SALVAR NO HALL DA FAMA</button>
     </div>
   `;
+
+  document.getElementById('player-tag').onclick = () => {
+    username = null;
+    localStorage.removeItem(USER_KEY);
+    render();
+  };
 
   document.getElementById('fail-btn').onclick = () => {
     document.getElementById('confirm-box').classList.add('show');
