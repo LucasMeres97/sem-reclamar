@@ -299,61 +299,47 @@ function renderNameEntry() {
   });
 }
 
-function render() {
-  if (!storageWorks()) { renderNoStorage(); return; }
-  if (!username) { renderNameEntry(); return; }
-  const el = document.getElementById('content');
-  const now = Date.now();
-  const diffSec = Math.floor((now - data.start) / 1000);
-
-  let remain = diffSec;
-  const years = Math.floor(remain / (365*86400)); remain -= years*365*86400;
-  const months = Math.floor(remain / (30*86400)); remain -= months*30*86400;
-  const days = Math.floor(remain / 86400); remain -= days*86400;
-  const hours = Math.floor(remain / 3600); remain -= hours*3600;
-  const minutes = Math.floor(remain / 60); remain -= minutes*60;
-  const seconds = remain;
-
-  const topScore = scores.length ? scores[0].sec : 0;
-  const taunt = taunts[Math.floor(Math.random() * taunts.length)];
-
-  let hsHtml = '';
+function buildHsHtml() {
   if (scores.length === 0) {
-    hsHtml = `<div class="empty-hs">NENHUM HERÓI AINDA.<br>SEJA O PRIMEIRO A NÃO SURTAR.</div>`;
-  } else {
-    hsHtml = `<ul class="hs-list">` + scores.slice(0,5).map((s,i) =>
-      `<li><span>${i+1}. <span class="name">${s.name}</span></span><span>${fmtDur(s.sec)}</span></li>`
-    ).join('') + `</ul>`;
+    return `<div class="empty-hs">NENHUM HERÓI AINDA.<br>SEJA O PRIMEIRO A NÃO SURTAR.</div>`;
   }
+  return `<ul class="hs-list">` + scores.slice(0,5).map((s,i) =>
+    `<li><span>${i+1}. <span class="name">${s.name}</span></span><span>${fmtDur(s.sec)}</span></li>`
+  ).join('') + `</ul>`;
+}
+
+function buildGameScreen() {
+  const el = document.getElementById('content');
+  const topScore = scores.length ? scores[0].sec : 0;
 
   el.innerHTML = `
     <div class="player-tag" id="player-tag">JOGADOR: <span>${username}</span> (trocar)</div>
     <div class="screen">
       <div class="label">TEMPO SEM SURTAR</div>
       <div class="timer">
-        <div class="unit"><div class="value">${years}</div><div class="u">ANO</div></div>
-        <div class="unit"><div class="value">${months}</div><div class="u">MES</div></div>
-        <div class="unit"><div class="value">${days}</div><div class="u">DIA</div></div>
-        <div class="unit"><div class="value">${hours}</div><div class="u">HR</div></div>
-        <div class="unit"><div class="value">${minutes}</div><div class="u">MIN</div></div>
+        <div class="unit"><div class="value" id="v-years">0</div><div class="u">ANO</div></div>
+        <div class="unit"><div class="value" id="v-months">0</div><div class="u">MES</div></div>
+        <div class="unit"><div class="value" id="v-days">0</div><div class="u">DIA</div></div>
+        <div class="unit"><div class="value" id="v-hours">0</div><div class="u">HR</div></div>
+        <div class="unit"><div class="value" id="v-minutes">0</div><div class="u">MIN</div></div>
       </div>
-      <div class="seconds-row">${seconds}s</div>
+      <div class="seconds-row"><span id="v-seconds">0</span>s</div>
       <div class="taunt">RECORDE DA MÁQUINA: ${topScore ? fmtDur(topScore) : '--'}</div>
     </div>
 
     <div class="hs-title">★ HIGH SCORES ★</div>
-    ${hsHtml}
+    <div id="hs-list">${buildHsHtml()}</div>
 
     <button id="fail-btn">🕹️ ERREI, RECLAMEI</button>
 
     <div class="confirm" id="confirm-box">
-      <p>${taunt}<br>CONFIRMA A DERROTA?</p>
+      <p id="taunt-text"></p>
       <button id="confirm-btn">SIM, EU FALHEI</button>
     </div>
 
     <div class="name-entry" id="name-entry">
       <p>GAME OVER!<br>CONFIRME SEU NOME NO RANKING</p>
-      <input id="name-input" maxlength="10" value="${username}" autofocus />
+      <input id="name-input" maxlength="10" value="${username}" />
       <button class="save-btn" id="save-btn">SALVAR NO HALL DA FAMA</button>
     </div>
   `;
@@ -365,14 +351,19 @@ function render() {
   };
 
   document.getElementById('fail-btn').onclick = () => {
+    const taunt = taunts[Math.floor(Math.random() * taunts.length)];
+    document.getElementById('taunt-text').innerHTML = `${taunt}<br>CONFIRMA A DERROTA?`;
     document.getElementById('confirm-box').classList.add('show');
   };
 
   document.getElementById('confirm-btn').onclick = () => {
+    const diffSec = Math.floor((Date.now() - data.start) / 1000);
     pendingFailSec = diffSec;
     document.getElementById('confirm-box').classList.remove('show');
     document.getElementById('name-entry').classList.add('show');
-    document.getElementById('name-input').focus();
+    const nameInput = document.getElementById('name-input');
+    nameInput.focus();
+    nameInput.select();
   };
 
   document.getElementById('save-btn').onclick = () => {
@@ -384,12 +375,43 @@ function render() {
     saveScores(scores);
     data = { start: Date.now() };
     saveData(data);
-    render();
+    document.getElementById('name-entry').classList.remove('show');
+    buildGameScreen();
+    updateTimer();
   };
 }
 
+function updateTimer() {
+  const now = Date.now();
+  const diffSec = Math.floor((now - data.start) / 1000);
+
+  let remain = diffSec;
+  const years = Math.floor(remain / (365*86400)); remain -= years*365*86400;
+  const months = Math.floor(remain / (30*86400)); remain -= months*30*86400;
+  const days = Math.floor(remain / 86400); remain -= days*86400;
+  const hours = Math.floor(remain / 3600); remain -= hours*3600;
+  const minutes = Math.floor(remain / 60); remain -= minutes*60;
+  const seconds = remain;
+
+  const yEl = document.getElementById('v-years');
+  if (!yEl) return;
+  yEl.textContent = years;
+  document.getElementById('v-months').textContent = months;
+  document.getElementById('v-days').textContent = days;
+  document.getElementById('v-hours').textContent = hours;
+  document.getElementById('v-minutes').textContent = minutes;
+  document.getElementById('v-seconds').textContent = seconds;
+}
+
+function render() {
+  if (!storageWorks()) { renderNoStorage(); return; }
+  if (!username) { renderNameEntry(); return; }
+  buildGameScreen();
+  updateTimer();
+}
+
 render();
-setInterval(render, 1000);
+setInterval(updateTimer, 1000);
 </script>
 </body>
 </html>
