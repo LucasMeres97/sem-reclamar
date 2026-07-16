@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SEM RECLAMAR - ARCADE</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Press Start 2P', monospace;
+    background: #000;
+    color: #39ff14;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    overflow-x: hidden;
+  }
+  .crt {
+    width: 100%;
+    max-width: 460px;
+    background: #050805;
+    border: 4px solid #39ff14;
+    border-radius: 10px;
+    padding: 20px 16px;
+    position: relative;
+    box-shadow: 0 0 18px #39ff14aa, inset 0 0 40px #001a00;
+  }
+  .crt::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      rgba(0,255,0,0.04) 0px,
+      rgba(0,255,0,0.04) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    pointer-events: none;
+    border-radius: 8px;
+  }
+  .title {
+    text-align: center;
+    font-size: 13px;
+    color: #ff00ff;
+    text-shadow: 0 0 6px #ff00ff, 0 0 14px #ff00ff;
+    margin-bottom: 4px;
+    letter-spacing: 1px;
+  }
+  .subtitle {
+    text-align: center;
+    font-size: 8px;
+    color: #ffe600;
+    margin-bottom: 18px;
+    animation: blink 1.2s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0.2; } }
+  .screen {
+    background: #000;
+    border: 2px dashed #39ff14;
+    padding: 14px 10px;
+    margin-bottom: 14px;
+    text-align: center;
+  }
+  .label {
+    font-size: 8px;
+    color: #39ff14;
+    margin-bottom: 12px;
+    opacity: 0.8;
+  }
+  .timer {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+    margin-bottom: 10px;
+  }
+  .unit .value {
+    font-size: 16px;
+    color: #ffe600;
+    text-shadow: 0 0 6px #ffe600;
+  }
+  .unit .u {
+    font-size: 6px;
+    color: #39ff14;
+    margin-top: 4px;
+  }
+  .seconds-row {
+    font-size: 9px;
+    color: #39ff14;
+    opacity: 0.7;
+  }
+  .taunt {
+    font-size: 7px;
+    color: #ff00ff;
+    margin-top: 12px;
+    line-height: 1.6;
+  }
+  .hs-title {
+    font-size: 9px;
+    color: #ffe600;
+    text-align: center;
+    margin-bottom: 10px;
+    text-shadow: 0 0 6px #ffe600;
+  }
+  .hs-list { list-style: none; margin-bottom: 6px; }
+  .hs-list li {
+    display: flex;
+    justify-content: space-between;
+    font-size: 8px;
+    padding: 6px 4px;
+    border-bottom: 1px dotted #113311;
+    color: #39ff14;
+  }
+  .hs-list li:first-child { color: #ffe600; }
+  .hs-list li .name { color: #ff00ff; }
+  .empty-hs {
+    font-size: 7px;
+    text-align: center;
+    color: #226622;
+    padding: 8px 0;
+  }
+  button {
+    width: 100%;
+    padding: 14px;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 10px;
+    border: 2px solid #ff003c;
+    border-radius: 4px;
+    background: #1a0006;
+    color: #ff003c;
+    cursor: pointer;
+    text-shadow: 0 0 6px #ff003c;
+  }
+  button:active { transform: scale(0.97); }
+  .confirm {
+    display: none;
+    margin-top: 12px;
+    text-align: center;
+  }
+  .confirm.show { display: block; }
+  .confirm p {
+    font-size: 7px;
+    color: #ff003c;
+    margin-bottom: 10px;
+    line-height: 1.7;
+  }
+  .name-entry {
+    display: none;
+    margin-top: 14px;
+    text-align: center;
+  }
+  .name-entry.show { display: block; }
+  .name-entry p {
+    font-size: 8px;
+    color: #ffe600;
+    margin-bottom: 10px;
+    text-shadow: 0 0 6px #ffe600;
+  }
+  input {
+    font-family: 'Press Start 2P', monospace;
+    background: #000;
+    border: 2px solid #39ff14;
+    color: #39ff14;
+    font-size: 12px;
+    text-align: center;
+    text-transform: uppercase;
+    padding: 10px;
+    width: 100%;
+    margin-bottom: 10px;
+    letter-spacing: 4px;
+  }
+  input:focus { outline: none; box-shadow: 0 0 8px #39ff14; }
+  .save-btn {
+    border-color: #39ff14;
+    background: #001a00;
+    color: #39ff14;
+    text-shadow: 0 0 6px #39ff14;
+  }
+</style>
+</head>
+<body>
+  <div class="crt">
+    <div class="title">SEM RECLAMAR</div>
+    <div class="subtitle">INSIRA A FICHA DA PACIÊNCIA</div>
+    <div id="content"></div>
+  </div>
+
+<script>
+const KEY = 'sem-reclamar-data';
+const HS_KEY = 'sem-reclamar-highscores';
+
+function loadData() {
+  const raw = localStorage.getItem(KEY);
+  if (raw) { try { return JSON.parse(raw); } catch (e) {} }
+  const fresh = { start: Date.now() };
+  localStorage.setItem(KEY, JSON.stringify(fresh));
+  return fresh;
+}
+function saveData(d) { localStorage.setItem(KEY, JSON.stringify(d)); }
+
+function loadScores() {
+  const raw = localStorage.getItem(HS_KEY);
+  if (raw) { try { return JSON.parse(raw); } catch (e) {} }
+  return [];
+}
+function saveScores(list) { localStorage.setItem(HS_KEY, JSON.stringify(list)); }
+
+let data = loadData();
+let scores = loadScores();
+let pendingFailSec = 0;
+
+const taunts = [
+  "O JOGO CONTINUA. VOCÊ NÃO.",
+  "A PULSEIRA ESTÁ TE OLHANDO.",
+  "TROQUE DE BRAÇO. AGORA.",
+  "O UNIVERSO ANOTOU ESSA.",
+  "ISSO CONTA COMO RECLAMAÇÃO."
+];
+
+function fmtDur(totalSec) {
+  let r = totalSec;
+  const y = Math.floor(r/(365*86400)); r -= y*365*86400;
+  const mo = Math.floor(r/(30*86400)); r -= mo*30*86400;
+  const d = Math.floor(r/86400); r -= d*86400;
+  const h = Math.floor(r/3600); r -= h*3600;
+  const mi = Math.floor(r/60);
+  if (y>0) return `${y}a ${mo}m ${d}d`;
+  if (mo>0) return `${mo}m ${d}d ${h}h`;
+  if (d>0) return `${d}d ${h}h ${mi}m`;
+  if (h>0) return `${h}h ${mi}m`;
+  return `${mi}m`;
+}
+
+function render() {
+  const el = document.getElementById('content');
+  const now = Date.now();
+  const diffSec = Math.floor((now - data.start) / 1000);
+
+  let remain = diffSec;
+  const years = Math.floor(remain / (365*86400)); remain -= years*365*86400;
+  const months = Math.floor(remain / (30*86400)); remain -= months*30*86400;
+  const days = Math.floor(remain / 86400); remain -= days*86400;
+  const hours = Math.floor(remain / 3600); remain -= hours*3600;
+  const minutes = Math.floor(remain / 60); remain -= minutes*60;
+  const seconds = remain;
+
+  const topScore = scores.length ? scores[0].sec : 0;
+  const taunt = taunts[Math.floor(Math.random() * taunts.length)];
+
+  let hsHtml = '';
+  if (scores.length === 0) {
+    hsHtml = `<div class="empty-hs">NENHUM HERÓI AINDA.<br>SEJA O PRIMEIRO A NÃO SURTAR.</div>`;
+  } else {
+    hsHtml = `<ul class="hs-list">` + scores.slice(0,5).map((s,i) =>
+      `<li><span>${i+1}. <span class="name">${s.name}</span></span><span>${fmtDur(s.sec)}</span></li>`
+    ).join('') + `</ul>`;
+  }
+
+  el.innerHTML = `
+    <div class="screen">
+      <div class="label">TEMPO SEM SURTAR</div>
+      <div class="timer">
+        <div class="unit"><div class="value">${years}</div><div class="u">ANO</div></div>
+        <div class="unit"><div class="value">${months}</div><div class="u">MES</div></div>
+        <div class="unit"><div class="value">${days}</div><div class="u">DIA</div></div>
+        <div class="unit"><div class="value">${hours}</div><div class="u">HR</div></div>
+        <div class="unit"><div class="value">${minutes}</div><div class="u">MIN</div></div>
+      </div>
+      <div class="seconds-row">${seconds}s</div>
+      <div class="taunt">RECORDE DA MÁQUINA: ${topScore ? fmtDur(topScore) : '--'}</div>
+    </div>
+
+    <div class="hs-title">★ HIGH SCORES ★</div>
+    ${hsHtml}
+
+    <button id="fail-btn">🕹️ ERREI, RECLAMEI</button>
+
+    <div class="confirm" id="confirm-box">
+      <p>${taunt}<br>CONFIRMA A DERROTA?</p>
+      <button id="confirm-btn">SIM, EU FALHEI</button>
+    </div>
+
+    <div class="name-entry" id="name-entry">
+      <p>GAME OVER!<br>DIGITE SEU NOME, GUERREIRO</p>
+      <input id="name-input" maxlength="10" placeholder="AAA" autofocus />
+      <button class="save-btn" id="save-btn">SALVAR NO HALL DA FAMA</button>
+    </div>
+  `;
+
+  document.getElementById('fail-btn').onclick = () => {
+    document.getElementById('confirm-box').classList.add('show');
+  };
+
+  document.getElementById('confirm-btn').onclick = () => {
+    pendingFailSec = diffSec;
+    document.getElementById('confirm-box').classList.remove('show');
+    document.getElementById('name-entry').classList.add('show');
+    document.getElementById('name-input').focus();
+  };
+
+  document.getElementById('save-btn').onclick = () => {
+    const input = document.getElementById('name-input');
+    const name = (input.value || 'ANONIMO').trim().toUpperCase().slice(0, 10) || 'ANONIMO';
+    scores.push({ name, sec: pendingFailSec });
+    scores.sort((a,b) => b.sec - a.sec);
+    scores = scores.slice(0, 5);
+    saveScores(scores);
+    data = { start: Date.now() };
+    saveData(data);
+    render();
+  };
+}
+
+render();
+setInterval(render, 1000);
+</script>
+</body>
+</html>
